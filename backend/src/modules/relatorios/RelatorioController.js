@@ -16,7 +16,12 @@ class RelatorioController {
 
             // Filtros baseados na query
             const where = {};
-            if (setor) where.departamentoDestino = setor;
+            if (setor) {
+                where.OR = [
+                    { departamentoDestino: { equals: setor, mode: 'insensitive' } },
+                    { setor: { nome: { equals: setor, mode: 'insensitive' } } }
+                ];
+            }
             if (dataInicio && dataFim) {
                 // Garante que o fim do dia seja incluído (23:59:59)
                 const dFim = new Date(dataFim);
@@ -31,24 +36,45 @@ class RelatorioController {
             const dados = await prisma.requisicaoConsumo.findMany({
                 where,
                 include: {
-                    itens: true,
+                    itens: {
+                        orderBy: { id: 'asc' }
+                    },
                     usuario: { select: { nome: true } }
                 },
                 orderBy: { dataRegistro: 'desc' }
             });
 
+            // Lista discriminada de todos os itens retirados no período/setor
+            const itensDiscriminados = dados.flatMap(reg =>
+                (reg.itens || []).map(item => ({
+                    id: item.id,
+                    requisicaoId: reg.id,
+                    dataRegistro: reg.dataRegistro,
+                    departamentoDestino: reg.departamentoDestino,
+                    mesReferencia: reg.mesReferencia,
+                    responsavel: reg.usuario?.nome || '—',
+                    descricaoProduto: item.descricaoProduto,
+                    quantidade: item.quantidade,
+                    valorUnitario: item.valorUnitario,
+                    subtotal: item.subtotal
+                }))
+            );
+
             // Agregações de "Inteligência"
             const totalGeral = dados.reduce((acc, r) => acc + r.valorTotal, 0);
-            const totalItens = dados.reduce((acc, r) => acc + r.itens.length, 0);
+            const totalItens = itensDiscriminados.length;
+            const totalUnidades = itensDiscriminados.reduce((acc, it) => acc + (Number(it.quantidade) || 0), 0);
 
             return res.status(200).json({
                 filtros: { dataInicio, dataFim, setor },
                 resumo: {
                     totalGeral,
                     totalItens,
+                    totalUnidades,
                     quantidadeRequisicoes: dados.length
                 },
-                registros: dados
+                registros: dados,
+                itensDiscriminados
             });
         } catch (erro) {
             console.error("[RELATORIO_CONSUMO_ERROR]", erro);

@@ -46,12 +46,48 @@ export default function Relatorios({ usuarioLogado }) {
         fornecedor: ""
     });
 
+    const itensConsumoBrutos = useMemo(() => {
+        if (!dadosConsumo) return [];
+        if (Array.isArray(dadosConsumo.itensDiscriminados)) return dadosConsumo.itensDiscriminados;
+        return (dadosConsumo.registros || []).flatMap(reg =>
+            (reg.itens || []).map(item => ({
+                id: item.id,
+                requisicaoId: reg.id,
+                dataRegistro: reg.dataRegistro,
+                departamentoDestino: reg.departamentoDestino,
+                mesReferencia: reg.mesReferencia,
+                responsavel: reg.usuario?.nome || '—',
+                descricaoProduto: item.descricaoProduto,
+                quantidade: item.quantidade,
+                valorUnitario: item.valorUnitario,
+                subtotal: item.subtotal
+            }))
+        );
+    }, [dadosConsumo]);
+
     const { dadosOrdenados: registrosConsumoExibidos, sortConfig: sortConsumo, alternarOrdenacao: onSortConsumo } = useTabelaOrdenavel(dadosConsumo?.registros || []);
+    const { dadosOrdenados: itensConsumoExibidos, sortConfig: sortItensConsumo, alternarOrdenacao: onSortItensConsumo } = useTabelaOrdenavel(itensConsumoBrutos);
     const { dadosOrdenados: registrosBensExibidos, sortConfig: sortBens, alternarOrdenacao: onSortBens } = useTabelaOrdenavel(dadosBens?.registros || []);
     const { dadosOrdenados: registrosNotasExibidos, sortConfig: sortNotas, alternarOrdenacao: onSortNotas } = useTabelaOrdenavel(dadosNotas?.registros || []);
     const { dadosOrdenados: inventarioFerramentasExibido, sortConfig: sortInvFerr, alternarOrdenacao: onSortInvFerr } = useTabelaOrdenavel(dadosFerramentas?.inventario || []);
     const { dadosOrdenados: emprestimosAtivosExibidos, sortConfig: sortEmpFerr, alternarOrdenacao: onSortEmpFerr } = useTabelaOrdenavel(dadosFerramentas?.emprestimosAtivos || []);
     const { dadosOrdenados: inventarioTIExibido, sortConfig: sortInvTI, alternarOrdenacao: onSortInvTI } = useTabelaOrdenavel(dadosTI?.inventario || []);
+
+    const totalUnidadesConsumo = useMemo(
+        () => itensConsumoExibidos.reduce((acc, it) => acc + (Number(it.quantidade) || 0), 0),
+        [itensConsumoExibidos]
+    );
+
+    const totalValorItensConsumo = useMemo(
+        () => itensConsumoExibidos.reduce((acc, it) => acc + (Number(it.subtotal) || 0), 0),
+        [itensConsumoExibidos]
+    );
+
+    const formatarDataFiltro = (isoDate) => {
+        if (!isoDate) return '—';
+        const partes = isoDate.split('-');
+        return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : isoDate;
+    };
 
     useEffect(() => {
         buscarSetores();
@@ -171,8 +207,11 @@ export default function Relatorios({ usuarioLogado }) {
                 </div>
 
                 {/* Barra de Informações do Documento */}
-                <div className="mt-3 flex items-center justify-between bg-slate-50 border border-slate-200 p-2.5 rounded-lg text-[10px] font-bold text-slate-700 uppercase">
-                    <div><span className="text-slate-400 font-normal">PERÍODO:</span> {new Date(filtros.dataInicio).toLocaleDateString('pt-BR')} até {new Date(filtros.dataFim).toLocaleDateString('pt-BR')}</div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 p-2.5 rounded-lg text-[10px] font-bold text-slate-700 uppercase">
+                    <div><span className="text-slate-400 font-normal">PERÍODO:</span> {formatarDataFiltro(filtros.dataInicio)} até {formatarDataFiltro(filtros.dataFim)}</div>
+                    {abaAtiva === 'consumo' && (
+                        <div><span className="text-slate-400 font-normal">SETOR:</span> {filtros.setor || 'TODOS'}</div>
+                    )}
                     <div><span className="text-slate-400 font-normal">EMITIDO POR:</span> {usuarioLogado?.nome || 'ADMINISTRADOR'}</div>
                     <div><span className="text-slate-400 font-normal">EXTRAÍDO EM:</span> {new Date().toLocaleString('pt-BR')}</div>
                 </div>
@@ -295,7 +334,12 @@ export default function Relatorios({ usuarioLogado }) {
                         </div>
                         <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
                             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Itens Movimentados</p>
-                            <h2 className="text-3xl font-black text-slate-900 tracking-tighter">{dadosConsumo.resumo.totalItens} <span className="text-xs font-medium text-slate-400 tracking-normal">unid.</span></h2>
+                            <h2 className="text-3xl font-black text-slate-900 tracking-tighter">
+                                {dadosConsumo.resumo.totalItens} <span className="text-xs font-medium text-slate-400 tracking-normal">itens</span>
+                            </h2>
+                            <p className="text-[11px] font-bold text-slate-500 mt-1">
+                                {(dadosConsumo.resumo.totalUnidades ?? totalUnidadesConsumo).toLocaleString('pt-BR')} unid. no total
+                            </p>
                         </div>
                         <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
                             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Requisições</p>
@@ -406,35 +450,193 @@ export default function Relatorios({ usuarioLogado }) {
                         </table>
                     </div>
                 ) : abaAtiva === "consumo" && dadosConsumo ? (
-                    <div className="print:block">
-                        <table className="w-full text-left border-collapse border border-slate-300">
-                            <thead>
-                                <tr className="bg-slate-100 print:bg-slate-200 border-b-2 border-slate-300 text-[10px] font-black text-slate-700 uppercase tracking-widest">
-                                    <HeaderOrdenavel campo="dataRegistro" label="Data" sortConfig={sortConsumo} onSort={onSortConsumo} className="border-r border-slate-300" />
-                                    <HeaderOrdenavel campo="departamentoDestino" label="Departamento Destino" sortConfig={sortConsumo} onSort={onSortConsumo} className="border-r border-slate-300" />
-                                    <HeaderOrdenavel campo="mesReferencia" label="Mês Ref." sortConfig={sortConsumo} onSort={onSortConsumo} className="border-r border-slate-300" />
-                                    <HeaderOrdenavel campo="usuario.nome" label="Responsável" sortConfig={sortConsumo} onSort={onSortConsumo} className="border-r border-slate-300" />
-                                    <HeaderOrdenavel campo="valorTotal" label="Valor Total" align="right" sortConfig={sortConsumo} onSort={onSortConsumo} />
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-200">
-                                {registrosConsumoExibidos.map(reg => (
-                                    <tr key={reg.id} className="text-[11px] font-medium print:break-inside-avoid">
-                                        <td className="px-6 py-3 border-r border-slate-200 font-mono">{new Date(reg.dataRegistro).toLocaleDateString('pt-BR')}</td>
-                                        <td className="px-6 py-3 border-r border-slate-200 font-black uppercase">{reg.departamentoDestino}</td>
-                                        <td className="px-6 py-3 border-r border-slate-200 font-bold">{reg.mesReferencia}</td>
-                                        <td className="px-6 py-3 border-r border-slate-200 uppercase">{reg.usuario.nome}</td>
-                                        <td className="px-6 py-3 text-right font-black">{reg.valorTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                            <tfoot className="bg-slate-900 text-white font-black text-sm uppercase">
-                                <tr>
-                                    <td colSpan="4" className="px-6 py-4 text-right border-r border-slate-700">Total Consolidado:</td>
-                                    <td className="px-6 py-4 text-right">{dadosConsumo.resumo.totalGeral.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
-                                </tr>
-                            </tfoot>
-                        </table>
+                    <div className="space-y-10 print:space-y-6">
+                        {/* BLOCO 1: RESUMO DAS REQUISIÇÕES */}
+                        <div className="space-y-4 print:space-y-2">
+                            <div className="flex items-center justify-between px-1">
+                                <h3 className="text-xs font-black uppercase border-l-4 border-slate-900 pl-3 text-slate-800 tracking-wider">
+                                    Resumo das Requisições ({registrosConsumoExibidos.length})
+                                </h3>
+                            </div>
+
+                            {/* Tabela Desktop e PDF */}
+                            <div className="hidden md:block print:block">
+                                <table className="w-full text-left border-collapse border border-slate-300">
+                                    <thead>
+                                        <tr className="bg-slate-100 print:bg-slate-200 border-b-2 border-slate-300 text-[10px] font-black text-slate-700 uppercase tracking-widest">
+                                            <HeaderOrdenavel campo="dataRegistro" label="Data" sortConfig={sortConsumo} onSort={onSortConsumo} className="border-r border-slate-300" />
+                                            <HeaderOrdenavel campo="departamentoDestino" label="Departamento Destino" sortConfig={sortConsumo} onSort={onSortConsumo} className="border-r border-slate-300" />
+                                            <HeaderOrdenavel campo="mesReferencia" label="Mês Ref." sortConfig={sortConsumo} onSort={onSortConsumo} className="border-r border-slate-300" />
+                                            <HeaderOrdenavel campo="usuario.nome" label="Responsável" sortConfig={sortConsumo} onSort={onSortConsumo} className="border-r border-slate-300" />
+                                            <HeaderOrdenavel campo="valorTotal" label="Valor Total" align="right" sortConfig={sortConsumo} onSort={onSortConsumo} />
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-200">
+                                        {registrosConsumoExibidos.length === 0 ? (
+                                            <tr>
+                                                <td colSpan="5" className="px-6 py-8 text-center text-xs text-slate-400 italic">
+                                                    Nenhuma requisição encontrada para o período e setor selecionados.
+                                                </td>
+                                            </tr>
+                                        ) : (
+                                            registrosConsumoExibidos.map(reg => (
+                                                <tr key={reg.id} className="text-[11px] font-medium print:break-inside-avoid">
+                                                    <td className="px-6 py-3 border-r border-slate-200 font-mono">{new Date(reg.dataRegistro).toLocaleDateString('pt-BR')}</td>
+                                                    <td className="px-6 py-3 border-r border-slate-200 font-black uppercase">{reg.departamentoDestino}</td>
+                                                    <td className="px-6 py-3 border-r border-slate-200 font-bold">{reg.mesReferencia}</td>
+                                                    <td className="px-6 py-3 border-r border-slate-200 uppercase">{reg.usuario?.nome || '—'}</td>
+                                                    <td className="px-6 py-3 text-right font-black">{Number(reg.valorTotal || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                    <tfoot className="bg-slate-900 text-white font-black text-sm uppercase">
+                                        <tr>
+                                            <td colSpan="4" className="px-6 py-4 text-right border-r border-slate-700">Total Consolidado:</td>
+                                            <td className="px-6 py-4 text-right">{Number(dadosConsumo.resumo.totalGeral || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+
+                            {/* Cards Mobile (Somente Tela) */}
+                            <div className="md:hidden print:hidden space-y-3">
+                                {registrosConsumoExibidos.length === 0 ? (
+                                    <div className="p-8 text-center text-xs text-slate-400 italic border border-slate-200 rounded-2xl">
+                                        Nenhuma requisição encontrada para o período e setor selecionados.
+                                    </div>
+                                ) : (
+                                    registrosConsumoExibidos.map(reg => (
+                                        <div key={reg.id} className="p-4 border border-slate-200 rounded-2xl bg-slate-50/50 space-y-2">
+                                            <div className="flex items-center justify-between text-[10px]">
+                                                <span className="font-mono text-slate-500">{new Date(reg.dataRegistro).toLocaleDateString('pt-BR')}</span>
+                                                <span className="px-2 py-0.5 bg-slate-200/70 text-slate-700 rounded font-black uppercase">{reg.mesReferencia}</span>
+                                            </div>
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div>
+                                                    <p className="text-xs font-black text-slate-900 uppercase">{reg.departamentoDestino}</p>
+                                                    <p className="text-[10px] text-slate-500 uppercase mt-0.5">Resp.: {reg.usuario?.nome || '—'}</p>
+                                                </div>
+                                                <p className="text-sm font-black text-slate-900 whitespace-nowrap">
+                                                    {Number(reg.valorTotal || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                                <div className="p-4 rounded-2xl bg-slate-900 text-white flex items-center justify-between text-xs font-black uppercase">
+                                    <span>Total Consolidado</span>
+                                    <span>{Number(dadosConsumo.resumo.totalGeral || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* BLOCO 2: DISCRIMINAÇÃO DOS ITENS RETIRADOS */}
+                        <div className="space-y-4 print:space-y-2">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-1">
+                                <h3 className="text-xs font-black uppercase border-l-4 border-blue-600 pl-3 text-slate-800 tracking-wider">
+                                    Discriminação dos Itens Retirados ({itensConsumoExibidos.length})
+                                </h3>
+                                <span className="text-[11px] font-bold text-slate-500 pl-4 sm:pl-0">
+                                    Total de unidades: <strong className="text-slate-900">{totalUnidadesConsumo.toLocaleString('pt-BR')}</strong>
+                                </span>
+                            </div>
+
+                            {/* Tabela Desktop e PDF */}
+                            <div className="hidden md:block print:block">
+                                <table className="w-full text-left border-collapse border border-slate-300">
+                                    <thead>
+                                        <tr className="bg-slate-100 print:bg-slate-200 border-b-2 border-slate-300 text-[10px] font-black text-slate-700 uppercase tracking-widest">
+                                            <HeaderOrdenavel campo="dataRegistro" label="Data" sortConfig={sortItensConsumo} onSort={onSortItensConsumo} className="border-r border-slate-300" />
+                                            <HeaderOrdenavel campo="departamentoDestino" label="Setor / Destino" sortConfig={sortItensConsumo} onSort={onSortItensConsumo} className="border-r border-slate-300" />
+                                            <HeaderOrdenavel campo="descricaoProduto" label="Material / Descrição" sortConfig={sortItensConsumo} onSort={onSortItensConsumo} className="border-r border-slate-300" />
+                                            <HeaderOrdenavel campo="quantidade" label="Qtd." align="center" sortConfig={sortItensConsumo} onSort={onSortItensConsumo} className="border-r border-slate-300" />
+                                            <HeaderOrdenavel campo="valorUnitario" label="Vlr. Unit." align="right" sortConfig={sortItensConsumo} onSort={onSortItensConsumo} className="border-r border-slate-300" />
+                                            <HeaderOrdenavel campo="subtotal" label="Subtotal" align="right" sortConfig={sortItensConsumo} onSort={onSortItensConsumo} />
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-200">
+                                        {itensConsumoExibidos.length === 0 ? (
+                                            <tr>
+                                                <td colSpan="6" className="px-6 py-8 text-center text-xs text-slate-400 italic">
+                                                    Nenhum item discriminado para o período e setor selecionados.
+                                                </td>
+                                            </tr>
+                                        ) : (
+                                            itensConsumoExibidos.map((item, idx) => (
+                                                <tr key={`${item.requisicaoId}-${item.id ?? idx}`} className="text-[11px] font-medium print:break-inside-avoid">
+                                                    <td className="px-4 py-2.5 border-r border-slate-200 font-mono whitespace-nowrap">
+                                                        {new Date(item.dataRegistro).toLocaleDateString('pt-BR')}
+                                                    </td>
+                                                    <td className="px-4 py-2.5 border-r border-slate-200">
+                                                        <div className="font-bold uppercase leading-tight">{item.departamentoDestino}</div>
+                                                        {item.responsavel && (
+                                                            <div className="text-[9px] text-slate-500 uppercase mt-0.5">Resp.: {item.responsavel}</div>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-2.5 border-r border-slate-200 font-bold text-slate-900">
+                                                        {item.descricaoProduto}
+                                                    </td>
+                                                    <td className="px-4 py-2.5 border-r border-slate-200 text-center font-black">
+                                                        {Number(item.quantidade || 0).toLocaleString('pt-BR')}
+                                                    </td>
+                                                    <td className="px-4 py-2.5 border-r border-slate-200 text-right font-mono whitespace-nowrap">
+                                                        {Number(item.valorUnitario || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                                    </td>
+                                                    <td className="px-4 py-2.5 text-right font-black whitespace-nowrap">
+                                                        {Number(item.subtotal || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                    <tfoot className="bg-slate-900 text-white font-black text-xs uppercase">
+                                        <tr>
+                                            <td colSpan="3" className="px-4 py-3 text-right border-r border-slate-700">Total Discriminado:</td>
+                                            <td className="px-4 py-3 text-center border-r border-slate-700">{totalUnidadesConsumo.toLocaleString('pt-BR')}</td>
+                                            <td className="px-4 py-3 text-right border-r border-slate-700 text-slate-400">—</td>
+                                            <td className="px-4 py-3 text-right text-sm">{totalValorItensConsumo.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+
+                            {/* Cards Mobile (Somente Tela) */}
+                            <div className="md:hidden print:hidden space-y-3">
+                                {itensConsumoExibidos.length === 0 ? (
+                                    <div className="p-8 text-center text-xs text-slate-400 italic border border-slate-200 rounded-2xl">
+                                        Nenhum item discriminado para o período e setor selecionados.
+                                    </div>
+                                ) : (
+                                    itensConsumoExibidos.map((item, idx) => (
+                                        <div key={`${item.requisicaoId}-${item.id ?? idx}`} className="p-4 border border-slate-200 rounded-2xl bg-white shadow-xs space-y-2">
+                                            <div className="flex items-center justify-between text-[10px]">
+                                                <span className="font-mono text-slate-500">{new Date(item.dataRegistro).toLocaleDateString('pt-BR')}</span>
+                                                <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded font-black uppercase truncate max-w-[60%]">
+                                                    {item.departamentoDestino}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs font-black text-slate-900 leading-snug">{item.descricaoProduto}</p>
+                                            <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px]">
+                                                <span className="font-bold text-slate-500">
+                                                    {Number(item.quantidade || 0).toLocaleString('pt-BR')}x {Number(item.valorUnitario || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                                </span>
+                                                <span className="font-black text-slate-900">
+                                                    {Number(item.subtotal || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                                </span>
+                                            </div>
+                                            {item.responsavel && (
+                                                <p className="text-[9px] text-slate-400 uppercase font-bold">Resp.: {item.responsavel}</p>
+                                            )}
+                                        </div>
+                                    ))
+                                )}
+                                <div className="p-4 rounded-2xl bg-slate-900 text-white flex items-center justify-between text-xs font-black uppercase">
+                                    <span>Total ({totalUnidadesConsumo.toLocaleString('pt-BR')} unid.)</span>
+                                    <span>{totalValorItensConsumo.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 ) : abaAtiva === "bens" && dadosBens ? (
                     <div className="print:block">
