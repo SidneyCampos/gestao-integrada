@@ -5,7 +5,7 @@
  * @module Frontend/Pages/Almoxarifado/Dashboard
  */
 
-import { Wrench, Shield, Droplets, Archive } from "lucide-react";
+import { Wrench, Shield, Droplets, Archive, Receipt } from "lucide-react";
 import ModuleDashboard from "../../components/ModuleDashboard";
 
 export default function AlmoxarifadoDashboard() {
@@ -35,10 +35,18 @@ export default function AlmoxarifadoDashboard() {
       disponivel: true,
     },
     {
+      titulo: "Notas Fiscais",
+      descricao: "Lançamento e conferência de entradas com DANFE/Empenho.",
+      icone: Receipt,
+      cor: "bg-emerald-600",
+      link: "/almoxarifado/notas-fiscais",
+      disponivel: true,
+    },
+    {
       titulo: "Controle de EPIs",
       descricao: "Distribuição e cautela de equipamentos de proteção.",
       icone: Shield,
-      cor: "bg-emerald-600",
+      cor: "bg-amber-600",
       link: "#",
       disponivel: false,
     },

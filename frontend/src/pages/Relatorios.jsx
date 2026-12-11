@@ -20,7 +20,8 @@ import {
     Cpu,
     Archive,
     Heart,
-    ShoppingCart
+    ShoppingCart,
+    Receipt
 } from 'lucide-react';
 import api from '../api/api';
 import { hasPermission } from '../utils/auth';
@@ -34,17 +35,20 @@ export default function Relatorios({ usuarioLogado }) {
     const [dadosFerramentas, setDadosFerramentas] = useState(null);
     const [dadosTI, setDadosTI] = useState(null);
     const [dadosBens, setDadosBens] = useState(null);
+    const [dadosNotas, setDadosNotas] = useState(null);
     const [setores, setSetores] = useState([]);
     const [filtros, setFiltros] = useState({
         dataInicio: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0],
         dataFim: new Date().toISOString().split('T')[0],
         setor: "",
         setorId: "",
-        status: ""
+        status: "",
+        fornecedor: ""
     });
 
     const { dadosOrdenados: registrosConsumoExibidos, sortConfig: sortConsumo, alternarOrdenacao: onSortConsumo } = useTabelaOrdenavel(dadosConsumo?.registros || []);
     const { dadosOrdenados: registrosBensExibidos, sortConfig: sortBens, alternarOrdenacao: onSortBens } = useTabelaOrdenavel(dadosBens?.registros || []);
+    const { dadosOrdenados: registrosNotasExibidos, sortConfig: sortNotas, alternarOrdenacao: onSortNotas } = useTabelaOrdenavel(dadosNotas?.registros || []);
     const { dadosOrdenados: inventarioFerramentasExibido, sortConfig: sortInvFerr, alternarOrdenacao: onSortInvFerr } = useTabelaOrdenavel(dadosFerramentas?.inventario || []);
     const { dadosOrdenados: emprestimosAtivosExibidos, sortConfig: sortEmpFerr, alternarOrdenacao: onSortEmpFerr } = useTabelaOrdenavel(dadosFerramentas?.emprestimosAtivos || []);
     const { dadosOrdenados: inventarioTIExibido, sortConfig: sortInvTI, alternarOrdenacao: onSortInvTI } = useTabelaOrdenavel(dadosTI?.inventario || []);
@@ -82,6 +86,14 @@ export default function Relatorios({ usuarioLogado }) {
                 params.set('dataFim',    filtros.dataFim);
                 const res = await api.get(`/relatorios/bens-permanentes?${params.toString()}`);
                 setDadosBens(res.data);
+            } else if (abaAtiva === "notas") {
+                const params = new URLSearchParams();
+                if (filtros.status) params.set('status', filtros.status);
+                if (filtros.fornecedor) params.set('fornecedor', filtros.fornecedor);
+                params.set('dataInicio', filtros.dataInicio);
+                params.set('dataFim', filtros.dataFim);
+                const res = await api.get(`/relatorios/notas-fiscais?${params.toString()}`);
+                setDadosNotas(res.data);
             }
         } catch (erro) {
             console.error(erro);
@@ -154,7 +166,7 @@ export default function Relatorios({ usuarioLogado }) {
                 {/* Banner do Nome do Relatório */}
                 <div className="w-full bg-slate-900 text-white py-2 px-4 rounded-lg text-center shadow-sm">
                     <h2 className="text-sm font-black uppercase tracking-widest">
-                        RELATÓRIO: {abaAtiva === 'consumo' ? 'MATERIAIS DE CONSUMO' : abaAtiva === 'ti' ? 'INVENTÁRIO DE TI' : 'GESTÃO DE PATRIMÔNIO E FERRAMENTAS'}
+                        RELATÓRIO: {abaAtiva === 'consumo' ? 'MATERIAIS DE CONSUMO' : abaAtiva === 'ti' ? 'INVENTÁRIO DE TI' : abaAtiva === 'notas' ? 'NOTAS FISCAIS DO ALMOXARIFADO' : 'GESTÃO DE PATRIMÔNIO E FERRAMENTAS'}
                     </h2>
                 </div>
 
@@ -183,7 +195,7 @@ export default function Relatorios({ usuarioLogado }) {
 
             {/* SELEÇÃO E FILTROS (SOME NO PRINT) */}
             <div className="print:hidden">
-                <div className="flex flex-wrap md:flex-nowrap bg-slate-200/50 p-1 rounded-xl w-full max-w-3xl mb-8 gap-1">
+                <div className="flex flex-wrap md:flex-nowrap bg-slate-200/50 p-1 rounded-xl w-full max-w-4xl mb-8 gap-1">
                     <button onClick={() => setAbaAtiva("consumo")} className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[10px] sm:text-sm font-bold rounded-lg transition-all ${abaAtiva === "consumo" ? "bg-white text-blue-600 shadow-md" : "text-slate-500 hover:text-slate-700"}`}>
                         <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> 
                         <span className="hidden sm:inline">Materiais de </span>Consumo
@@ -195,6 +207,10 @@ export default function Relatorios({ usuarioLogado }) {
                     <button onClick={() => setAbaAtiva("bens")} className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[10px] sm:text-sm font-bold rounded-lg transition-all ${abaAtiva === "bens" ? "bg-white text-violet-600 shadow-md" : "text-slate-500 hover:text-slate-700"}`}>
                         <Archive className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> 
                         <span className="hidden sm:inline">Bens </span>Permanentes
+                    </button>
+                    <button onClick={() => setAbaAtiva("notas")} className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[10px] sm:text-sm font-bold rounded-lg transition-all ${abaAtiva === "notas" ? "bg-white text-emerald-600 shadow-md" : "text-slate-500 hover:text-slate-700"}`}>
+                        <Receipt className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> 
+                        <span className="hidden sm:inline">Notas </span>Fiscais
                     </button>
                     {hasPermission(usuarioLogado, "TI") && (
                         <button onClick={() => setAbaAtiva("ti")} className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[10px] sm:text-sm font-bold rounded-lg transition-all ${abaAtiva === "ti" ? "bg-white text-blue-600 shadow-md" : "text-slate-500 hover:text-slate-700"}`}>
@@ -240,6 +256,24 @@ export default function Relatorios({ usuarioLogado }) {
                                         <option value="INATIVO">Inativo</option>
                                         <option value="MANUTENÇÃO">Manutenção</option>
                                         <option value="BAIXADO">Baixado</option>
+                                    </select>
+                                </div>
+                            </>
+                        )}
+                        {abaAtiva === "notas" && (
+                            <>
+                                <div className="space-y-1.5">
+                                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Fornecedor</label>
+                                    <input type="text" placeholder="Razão Social..." value={filtros.fornecedor} onChange={(e) => setFiltros({...filtros, fornecedor: e.target.value})} className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Status</label>
+                                    <select value={filtros.status} onChange={(e) => setFiltros({...filtros, status: e.target.value})} className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none">
+                                        <option value="">Todos</option>
+                                        <option value="RECEBIDO">Recebido (Já chegou)</option>
+                                        <option value="CONFERIDO">Conferido</option>
+                                        <option value="PENDENTE">Pendente</option>
+                                        <option value="CANCELADO">Cancelado</option>
                                     </select>
                                 </div>
                             </>
@@ -311,12 +345,66 @@ export default function Relatorios({ usuarioLogado }) {
                         </div>
                     </div>
                 )}
+
+                {abaAtiva === "notas" && dadosNotas && (
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8 animate-in fade-in slide-in-from-top-4">
+                        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Faturado</p>
+                            <h2 className="text-2xl font-black text-slate-900 tracking-tighter">{dadosNotas.resumo.totalFaturado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</h2>
+                        </div>
+                        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total de Notas</p>
+                            <h2 className="text-2xl font-black text-slate-900 tracking-tighter">{dadosNotas.resumo.quantidadeNotas}</h2>
+                        </div>
+                        <div className="bg-white p-5 rounded-3xl border border-emerald-100 shadow-sm">
+                            <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest mb-1">Recebidas / Conferidas</p>
+                            <h2 className="text-2xl font-black text-emerald-700 tracking-tighter">{dadosNotas.resumo.notasRecebidas + dadosNotas.resumo.notasConferidas}</h2>
+                        </div>
+                        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Média por NF</p>
+                            <h2 className="text-2xl font-black text-slate-900 tracking-tighter">{dadosNotas.resumo.valorMedio.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</h2>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* ================= TABELAS OFICIAIS (ESSA É A PARTE QUE FICA NO PDF) ================= */}
             <div className="bg-white rounded-3xl print:rounded-none overflow-hidden print:overflow-visible">
                 {carregando ? (
                     <div className="p-20 text-center text-slate-400 animate-pulse font-black uppercase text-xs tracking-widest print:hidden">Gerando Documento...</div>
+                ) : abaAtiva === "notas" && dadosNotas ? (
+                    <div className="print:block">
+                        <table className="w-full text-left border-collapse border border-slate-300">
+                            <thead>
+                                <tr className="bg-slate-100 print:bg-slate-200 border-b-2 border-slate-300 text-[10px] font-black text-slate-700 uppercase tracking-widest">
+                                    <HeaderOrdenavel campo="dataRecebimento" label="Data Entrada" sortConfig={sortNotas} onSort={onSortNotas} className="border-r border-slate-300" />
+                                    <HeaderOrdenavel campo="numeroNota" label="Nº NF / Sér." sortConfig={sortNotas} onSort={onSortNotas} className="border-r border-slate-300" />
+                                    <HeaderOrdenavel campo="fornecedor" label="Fornecedor / Razão Social" sortConfig={sortNotas} onSort={onSortNotas} className="border-r border-slate-300" />
+                                    <HeaderOrdenavel campo="numeroEmpenho" label="Empenho" sortConfig={sortNotas} onSort={onSortNotas} className="border-r border-slate-300" />
+                                    <HeaderOrdenavel campo="status" label="Status" align="center" sortConfig={sortNotas} onSort={onSortNotas} className="border-r border-slate-300" />
+                                    <HeaderOrdenavel campo="valorTotal" label="Valor Total (R$)" align="right" sortConfig={sortNotas} onSort={onSortNotas} />
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200">
+                                {registrosNotasExibidos.map(nota => (
+                                    <tr key={nota.id} className="text-[11px] font-medium print:break-inside-avoid">
+                                        <td className="px-4 py-2.5 border-r border-slate-200 font-mono">{new Date(nota.dataRecebimento).toLocaleDateString('pt-BR')}</td>
+                                        <td className="px-4 py-2.5 border-r border-slate-200 font-mono font-black text-emerald-800">NF #{nota.numeroNota} (Sér. {nota.serie || '1'})</td>
+                                        <td className="px-4 py-2.5 border-r border-slate-200 font-bold uppercase">{nota.fornecedor}</td>
+                                        <td className="px-4 py-2.5 border-r border-slate-200 font-semibold">{nota.numeroEmpenho || '—'}</td>
+                                        <td className="px-4 py-2.5 border-r border-slate-200 text-center font-black uppercase">{nota.status}</td>
+                                        <td className="px-4 py-2.5 text-right font-black">{nota.valorTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                            <tfoot className="bg-slate-900 text-white font-black text-sm uppercase">
+                                <tr>
+                                    <td colSpan="5" className="px-4 py-3 text-right border-r border-slate-700">Total Faturado Consolidado:</td>
+                                    <td className="px-4 py-3 text-right">{dadosNotas.resumo.totalFaturado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
                 ) : abaAtiva === "consumo" && dadosConsumo ? (
                     <div className="print:block">
                         <table className="w-full text-left border-collapse border border-slate-300">

@@ -44,6 +44,7 @@ model Usuario {
   emprestimos                Emprestimo[]
   requisicoesConsumo         RequisicaoConsumo[]
   bensPermanentesRegistrados BemPermanente[]     @relation("BensRegistrados")
+  notasRegistradas           NotaFiscal[]        @relation("NotasRegistradas")
 }
 
 // ==========================================
@@ -133,3 +134,40 @@ model BemPermanente {
   usuarioRegistroId Int
   usuarioRegistro   Usuario  @relation("BensRegistrados", fields: [usuarioRegistroId], references: [id])
 }
+
+// ==========================================
+// MÓDULO NOTAS FISCAIS (ENTRADAS DE ALMOXARIFADO)
+// ==========================================
+
+model NotaFiscal {
+  id                Int              @id @default(autoincrement())
+  numeroNota        String
+  serie             String?          @default("1")
+  chaveAcesso       String?
+  fornecedor        String
+  cnpjFornecedor    String?
+  numeroEmpenho     String?
+  dataEmissao       DateTime
+  dataRecebimento   DateTime         @default(now())
+  valorTotal        Float
+  status            String           @default("RECEBIDO") // "RECEBIDO", "PENDENTE", "CONFERIDO", "CANCELADO"
+  observacoes       String?
+  usuarioRegistroId Int
+  usuarioRegistro   Usuario          @relation("NotasRegistradas", fields: [usuarioRegistroId], references: [id])
+  itens             ItemNotaFiscal[]
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+}
+
+model ItemNotaFiscal {
+  id            Int        @id @default(autoincrement())
+  notaFiscalId  Int
+  notaFiscal    NotaFiscal @relation(fields: [notaFiscalId], references: [id], onDelete: Cascade)
+  codigoProduto String?
+  descricao     String
+  unidade       String     @default("UN")
+  quantidade    Float
+  valorUnitario Float
+  valorTotal    Float
+}
+

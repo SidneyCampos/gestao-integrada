@@ -13,6 +13,7 @@ const EmprestimoController = require('./EmprestimoController');
 const FuncionarioController = require('./FuncionarioController');
 const ConsumoController = require('./ConsumoController');
 const BensPermanentesController = require('./BensPermanentesController');
+const NotaFiscalController = require('./NotaFiscalController');
 const sectorMiddleware = require('../../shared/middlewares/sectorMiddleware');
 
 // --- Rotas de Ferramentas ---
@@ -47,5 +48,12 @@ router.get('/bens-permanentes', BensPermanentesController.listar);
 router.post('/bens-permanentes', BensPermanentesController.criar);
 router.put('/bens-permanentes/:id', BensPermanentesController.atualizar);
 router.delete('/bens-permanentes/:id', BensPermanentesController.deletar);
+
+// --- Rotas de Notas Fiscais ---
+router.get('/notas-fiscais', NotaFiscalController.listar);
+router.get('/notas-fiscais/:id', NotaFiscalController.buscarPorId);
+router.post('/notas-fiscais', NotaFiscalController.criar);
+router.put('/notas-fiscais/:id', NotaFiscalController.atualizar);
+router.delete('/notas-fiscais/:id', NotaFiscalController.deletar);
 
 module.exports = router;

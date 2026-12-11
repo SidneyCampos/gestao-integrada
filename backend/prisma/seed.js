@@ -148,6 +148,47 @@ async function main() {
   }
 
   console.log('Equipamentos de TI cadastrados.');
+
+  // 4. Criar Nota Fiscal de exemplo (DANFE Comercial Terra Ltda / Empenho 2137/2026)
+  const usuarioAdmin = await prisma.usuario.findFirst({ where: { login: 'admin' } });
+
+  const notaExiste = await prisma.notaFiscal.findFirst({
+    where: { numeroNota: '50201' }
+  });
+
+  if (!notaExiste && usuarioAdmin) {
+    await prisma.notaFiscal.create({
+      data: {
+        numeroNota: '50201',
+        serie: '1',
+        chaveAcesso: '31260708659585000168550010000050201129839992',
+        fornecedor: 'Comercial Terra Ltda',
+        cnpjFornecedor: '08.659.585/0001-68',
+        numeroEmpenho: '2.137/2026',
+        dataEmissao: new Date('2026-07-06T00:00:00.000Z'),
+        dataRecebimento: new Date('2026-07-06T15:10:53.000Z'),
+        valorTotal: 685.70,
+        status: 'RECEBIDO',
+        observacoes: 'Já chegou - Conforme anotação na DANFE. Material de expediente e festa junina.',
+        usuarioRegistroId: usuarioAdmin.id,
+        itens: {
+          create: [
+            { codigoProduto: '6785', descricao: 'BANDEIRINHAS FESTA JUNINA CORES VARIADAS PACOTE COM CORDAO DE 10 METROS', unidade: 'PC', quantidade: 50, valorUnitario: 4.91, valorTotal: 245.50 },
+            { codigoProduto: 'JPS03', descricao: 'CLIPS METALICO N 3/0 CAIXA COM 500G - CLIPSTOP', unidade: 'CX', quantidade: 1, valorUnitario: 9.20, valorTotal: 9.20 },
+            { codigoProduto: '9', descricao: 'COLA BRANCA ESCOLAR 1KG', unidade: 'UND', quantidade: 1, valorUnitario: 8.40, valorTotal: 8.40 },
+            { codigoProduto: 'I14', descricao: 'COLA DE SILICONE LIQUIDA LEOARTE', unidade: 'UND', quantidade: 10, valorUnitario: 6.80, valorTotal: 68.00 },
+            { codigoProduto: 'LA1L', descricao: 'COLA TRANSPARENTE PARA EVA / ISOPOR 90G PIRATININGA', unidade: 'UN', quantidade: 12, valorUnitario: 2.25, valorTotal: 27.00 },
+            { codigoProduto: '211', descricao: 'CORRETIVO EM FITA 6MX5MM - JOCAR OFFICE', unidade: 'UN', quantidade: 4, valorUnitario: 6.50, valorTotal: 26.00 },
+            { codigoProduto: 'RAF12', descricao: 'MINA DE GRAFITE 0.7MM ESTOJO', unidade: 'ESTJ', quantidade: 4, valorUnitario: 11.90, valorTotal: 47.60 },
+            { codigoProduto: '35.CR', descricao: 'PASTA CANALETA A4 CRISTAL 230X310X7MM ACP', unidade: 'UN', quantidade: 30, valorUnitario: 2.30, valorTotal: 69.00 },
+            { codigoProduto: '13', descricao: 'QUADRO DE AVISO CORTICA ACABAMENTO ALUMINIO A 120 X 090 CM', unidade: 'UN', quantidade: 1, valorUnitario: 165.00, valorTotal: 165.00 }
+          ]
+        }
+      }
+    });
+    console.log('Nota fiscal de exemplo cadastrada (Comercial Terra Ltda / NF 50201).');
+  }
+
   console.log('Semeadura concluída com sucesso!');
 }
 

@@ -194,6 +194,55 @@ class RelatorioController {
             return res.status(500).json({ erro: "Erro ao gerar relatório de bens permanentes." });
         }
     }
+
+    /**
+     * Gera relatório consolidado de Notas Fiscais do Almoxarifado.
+     */
+    static async notasFiscais(req, res) {
+        try {
+            const { fornecedor, status, dataInicio, dataFim } = req.query;
+
+            const where = {};
+
+            if (status) where.status = status;
+            if (fornecedor) where.fornecedor = { contains: fornecedor, mode: 'insensitive' };
+            if (dataInicio && dataFim) {
+                const dFim = new Date(dataFim);
+                dFim.setUTCHours(23, 59, 59, 999);
+                where.dataRecebimento = { gte: new Date(dataInicio), lte: dFim };
+            }
+
+            const notas = await prisma.notaFiscal.findMany({
+                where,
+                include: {
+                    itens: true,
+                    usuarioRegistro: { select: { id: true, nome: true } }
+                },
+                orderBy: { dataRecebimento: 'desc' }
+            });
+
+            const quantidadeNotas = notas.length;
+            const totalFaturado = notas.reduce((acc, n) => acc + (n.valorTotal || 0), 0);
+            const notasRecebidas = notas.filter(n => n.status === 'RECEBIDO').length;
+            const notasConferidas = notas.filter(n => n.status === 'CONFERIDO').length;
+            const valorMedio = quantidadeNotas > 0 ? (totalFaturado / quantidadeNotas) : 0;
+
+            return res.status(200).json({
+                resumo: {
+                    quantidadeNotas,
+                    totalFaturado,
+                    notasRecebidas,
+                    notasConferidas,
+                    valorMedio
+                },
+                registros: notas
+            });
+        } catch (erro) {
+            console.error("[RELATORIO_NOTAS_FISCAIS_ERROR]", erro);
+            return res.status(500).json({ erro: "Erro ao gerar relatório de notas fiscais." });
+        }
+    }
 }
 
 module.exports = RelatorioController;
+
